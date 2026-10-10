@@ -14,7 +14,8 @@
 
 ARG GSTVERSION=1.26.7
 
-FROM livekit/gstreamer:$GSTVERSION-dev
+# Pinned by digest (RVR): the index digests of livekit/gstreamer:1.26.7-dev and -prod, which this release builds on.
+FROM livekit/gstreamer:$GSTVERSION-dev@sha256:983e465d28ed0af3a1b8ef1d57fd24928e15aa3748bb5709ef5d67ff52be3562
 
 ARG TARGETPLATFORM
 ARG GOVERSION
@@ -44,7 +45,7 @@ RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then GOARCH=arm64; else GOARCH=amd
     CGO_ENABLED=1 GOOS=linux GOARCH=${GOARCH} GO111MODULE=on go build -a -o ingress ./cmd/server
 
 ARG GSTVERSION
-FROM livekit/gstreamer:$GSTVERSION-prod
+FROM livekit/gstreamer:$GSTVERSION-prod@sha256:24106f36a0bd1003bdd34d3d4840f84cb88062573269fdf7640732058b58f7ab
 
 # install wget for health check
 RUN apt-get update && apt-get install -y wget
