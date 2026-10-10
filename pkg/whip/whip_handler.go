@@ -702,6 +702,24 @@ func newMediaEngine() (*webrtc.MediaEngine, error) {
 		}
 	}
 
+	// Accept retransmissions (RFC 4588) for each video codec, so that a packet the publisher resends after a
+	// NACK reaches the track under its original sequence number. Without these, the answer declines the
+	// publisher's rtx and a packet lost on the WHIP leg is never repaired.
+	for _, rtx := range []webrtc.RTPCodecParameters{
+		{
+			RTPCodecCapability: webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeRTX, ClockRate: 90000, SDPFmtpLine: "apt=96"},
+			PayloadType:        97,
+		},
+		{
+			RTPCodecCapability: webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeRTX, ClockRate: 90000, SDPFmtpLine: "apt=102"},
+			PayloadType:        103,
+		},
+	} {
+		if err := m.RegisterCodec(rtx, webrtc.RTPCodecTypeVideo); err != nil {
+			return nil, err
+		}
+	}
+
 	if err := m.RegisterHeaderExtension(webrtc.RTPHeaderExtensionCapability{URI: sdp.SDESMidURI}, webrtc.RTPCodecTypeVideo); err != nil {
 		return nil, err
 	}
