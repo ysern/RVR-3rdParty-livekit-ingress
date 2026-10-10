@@ -40,10 +40,9 @@ type SDKWhipTrackHandler struct {
 	writePLI         func(ssrc webrtc.SSRC)
 	sendRTCPUpStream func(pkt rtcp.Packet)
 
-	startRTCP   sync.Once
-	fuse        core.Fuse
-	lastSn      uint16
-	lastSnValid bool
+	startRTCP sync.Once
+	fuse      core.Fuse
+	sequence  sequenceTracker
 
 	stateLock      sync.Mutex
 	trackMediaSink *SDKMediaSinkTrack
@@ -226,18 +225,10 @@ func (t *SDKWhipTrackHandler) pushRTP(pkt *rtp.Packet, trackMediaSink *SDKMediaS
 	stats := t.trackStats
 	t.stateLock.Unlock()
 
-	if t.lastSnValid && t.lastSn+1 != pkt.SequenceNumber {
-		gap := pkt.SequenceNumber - t.lastSn
-		if t.lastSn-pkt.SequenceNumber < gap {
-			gap = t.lastSn - pkt.SequenceNumber
-		}
-		if stats != nil {
-			stats.PacketLost(int64(gap - 1))
-		}
+	// A retransmitted packet arrives after newer ones: it repairs a gap already counted, and is not a gap itself.
+	if lost := t.sequence.lost(pkt.SequenceNumber); lost > 0 && stats != nil {
+		stats.PacketLost(lost)
 	}
-
-	t.lastSnValid = true
-	t.lastSn = pkt.SequenceNumber
 
 	if stats != nil {
 		stats.MediaReceived(int64(len(pkt.Payload)))
